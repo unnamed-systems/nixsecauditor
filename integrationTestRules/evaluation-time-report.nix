@@ -105,8 +105,8 @@ in
             "assertion;test:baz;throw;.+"
           ];
           forbidden = [
-            "[^;];test:foo;log;.+"
-            "[^;];test:bazbaz;log;.+"
+            "[^;]+;test:foo;log;.+"
+            "[^;]+;test:bazbaz;log;.+"
           ];
         };
 
@@ -154,9 +154,9 @@ in
           };
           expected = [ ];
           forbidden = [
-            "[^;];test:foo;log;.+"
-            "[^;];test:bar;log;.+"
-            "[^;];test:baz;log;.+"
+            "[^;]+;test:foo;log;.+"
+            "[^;]+;test:bar;log;.+"
+            "[^;]+;test:baz;log;.+"
           ];
         };
 
