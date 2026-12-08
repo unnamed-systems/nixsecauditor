@@ -72,21 +72,23 @@ in
               };
             }
           ];
+
+        exact = s: lib.escapeRegex (escape s);
       in
       {
         mixed = {
           module = mk { };
           expected = [
-            "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;"
-            "test:bar;warn;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;"
+            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
+            (exact "test:bar;warn;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
           ];
         };
 
         ignored = {
           module = mk { security.nixsecauditor.ignored = [ "test:bar" ]; };
           expected = [
-            "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;"
-            "test:bar;log;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;"
+            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
+            (exact "test:bar;log;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
           ];
           forbidden = [ "test:bar;warn;.*" ];
         };
@@ -118,7 +120,7 @@ in
             };
           };
           expected = [
-            "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;cve=CVE-2024-0001,cwe=CWE-1;https://example.com/rule,https://example.com/match"
+            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;cve=CVE-2024-0001,cwe=CWE-1;https://example.com/rule,https://example.com/match")
           ];
         };
 
@@ -136,9 +138,7 @@ in
             };
           };
           expected = [
-            (lib.escapeRegex (
-              escape "test:foo;log;info;high;test \"rule\" \\ ünïcode;description \"\" \\ \nnew line;test;foo;<not provided>;<not provided>;foo \"bar\" \\ baz \nbar;;"
-            ))
+            (exact "test:foo;log;info;high;test \"rule\" \\ ünïcode;description \"\" \\ \nnew line;test;foo;<not provided>;<not provided>;foo \"bar\" \\ baz \nbar;;")
           ];
         };
       };
