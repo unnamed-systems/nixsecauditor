@@ -27,20 +27,20 @@ in
           ''
             ## ${x.name} (`${x.uid}`)
 
-            **Severity:** ${x.severity}  
-            **Confidence:** ${x.confidence}  
+            **Severity:** ${x.severity}
+            **Confidence:** ${x.confidence}
             **Action:** ${x.action}
 
-            **Location:**  
+            **Location:**
             `${x.location}`
 
-            **Evidence:**  
+            **Evidence:**
             `${x.evidence}`
 
-            **Description:**  
+            **Description:**
             ${x.description}
 
-            **Recommendation:**  
+            **Recommendation:**
             ${x.recommendation}
           ''
           + lib.optionalString (
