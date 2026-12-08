@@ -19,12 +19,13 @@ let
     in
     if ms == [ ] then null else builtins.head (builtins.head ms);
 
-  parseMsg =
-    s:
+  parse =
+    kind: s:
     let
       clean = stripAnsi s;
     in
     {
+      inherit kind;
       name = field "Name" clean;
       uid = field "UID" clean;
       severity = field "Severity" clean;
@@ -32,14 +33,34 @@ let
       action = field "Action" clean;
     };
 
-  warnings = map parseMsg (builtins.filter isNsa config.warnings);
-  assertions = map parseMsg (
+  warnings = map (parse "warning") (builtins.filter isNsa config.warnings);
+  assertions = map (parse "assertion") (
     map (a: a.message) (builtins.filter (a: !a.assertion && isNsa a.message) config.assertions)
   );
+
+  findings = warnings ++ assertions;
+
+  escape =
+    s: builtins.replaceStrings [ "\\" "\n" "\r" "\t" "\"" ] [ "\\\\" "\\n" "\\r" "\\t" "\\\"" ] s;
+
+  exact = s: lib.escapeRegex (escape s);
+
+  render =
+    f:
+    escape (
+      builtins.concatStringsSep ";" [
+        f.kind
+        f.uid
+        f.name
+        f.severity
+        f.confidence
+        f.action
+      ]
+    );
 in
 {
   config.security.nixsecauditor.rules.nixsecauditor-evaluation-time-report = {
-    name = "NixSecAuditor's evaluation-time reporting corresponds to findings";
+    name = "NixSecAuditor's evaluation-time report corresponds to findings";
     description = ''
       Ensures that evaluation-time reports (warnings + assertions) emitted by
       `security.nixsecauditor.report.evaluation-time` correspond exactly to
@@ -49,11 +70,7 @@ in
     '';
 
     enable = false;
-    matches =
-      map (m: { id = "warning;${m.uid};${m.action};${m.severity};${m.confidence};${m.name}"; }) warnings
-      ++ map (m: {
-        id = "assertion;${m.uid};${m.action};${m.severity};${m.confidence};${m.name}";
-      }) assertions;
+    matches = map (f: { id = render f; }) findings;
 
     tests =
       let
@@ -97,16 +114,16 @@ in
 
       in
       {
-        mixed = {
+        basic = {
           module = mk { };
           expected = [
-            "warning;test:bar;warn;high;medium;test rule"
-            "warning;test:barbar;warn;info;.+"
-            "assertion;test:baz;throw;.+"
+            (exact "warning;test:bar;test rule;high;medium;warn")
+            (exact "warning;test:barbar;test rule;info;high;warn")
+            (exact "assertion;test:baz;test rule;info;high;throw")
           ];
           forbidden = [
-            "[^;]+;test:foo;log;.+"
-            "[^;]+;test:bazbaz;log;.+"
+            "[^;]+;test:foo;[^;]*;[^;]*;[^;]*;log"
+            "[^;]+;test:bazbaz;[^;]*;[^;]*;[^;]*;log"
           ];
         };
 
@@ -124,12 +141,12 @@ in
             ];
           };
           expected = [
-            "warning;test:foo;warn;.+"
-            "assertion;test:bar;throw;.+"
+            (exact "warning;test:foo;test rule;info;high;warn")
+            (exact "assertion;test:bar;test rule;info;high;throw")
           ];
         };
 
-        only-silent = {
+        ignored = {
           module = mk {
             security.nixsecauditor = {
               rules.test.matches = lib.mkForce [
@@ -154,9 +171,9 @@ in
           };
           expected = [ ];
           forbidden = [
-            "[^;]+;test:foo;log;.+"
-            "[^;]+;test:bar;log;.+"
-            "[^;]+;test:baz;log;.+"
+            "[^;]+;test:foo;[^;]*;[^;]*;[^;]*;log"
+            "[^;]+;test:bar;[^;]*;[^;]*;[^;]*;log"
+            "[^;]+;test:baz;[^;]*;[^;]*;[^;]*;log"
           ];
         };
 
@@ -165,7 +182,7 @@ in
           expected = [ ];
         };
 
-        complex-name =
+        complex-values =
           let
             name = "abcdef ABCDEF 1234567890 !@#$%^&*()-+=?!+\\|/[]{};':\"><., abcdef";
           in
@@ -181,7 +198,7 @@ in
                 ];
               };
             };
-            expected = [ "assertion;test:test;[^;]*;[^;]*;[^;]*;${lib.escapeRegex name}" ];
+            expected = [ (exact "assertion;test:test;${name};info;high;throw") ];
           };
       };
 

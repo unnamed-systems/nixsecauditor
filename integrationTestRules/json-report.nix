@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  report = builtins.fromJSON (
+  findings = builtins.fromJSON (
     builtins.readFile config.security.nixsecauditor.report.outPackages.json
   );
 
@@ -13,15 +13,17 @@ let
   escape =
     s: builtins.replaceStrings [ "\\" "\n" "\r" "\t" "\"" ] [ "\\\\" "\\n" "\\r" "\\t" "\\\"" ] s;
 
-  renderFinding =
+  exact = s: lib.escapeRegex (escape s);
+
+  render =
     f:
     escape (
       builtins.concatStringsSep ";" [
         f.uid
-        f.action
+        f.name
         f.severity
         f.confidence
-        f.name
+        f.action
         f.description
         f.rule_id
         f.match_id
@@ -42,7 +44,7 @@ in
     '';
 
     enable = false;
-    matches = map (f: { id = renderFinding f; }) report;
+    matches = map (f: { id = render f; }) findings;
 
     tests =
       let
@@ -73,24 +75,23 @@ in
             }
           ];
 
-        exact = s: lib.escapeRegex (escape s);
       in
       {
-        mixed = {
+        basic = {
           module = mk { };
           expected = [
-            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
-            (exact "test:bar;warn;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
+            (exact "test:foo;test rule;info;high;log;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
+            (exact "test:bar;test rule;high;medium;warn;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
           ];
         };
 
         ignored = {
           module = mk { security.nixsecauditor.ignored = [ "test:bar" ]; };
           expected = [
-            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
-            (exact "test:bar;log;high;medium;test rule;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
+            (exact "test:foo;test rule;info;high;log;test description;test;foo;<not provided>;<not provided>;<not provided>;;")
+            (exact "test:bar;test rule;high;medium;log;test description;test;bar;/etc/nixos/configuration.nix;services.foo.enable = true;disable foo;;")
           ];
-          forbidden = [ "test:bar;warn;.*" ];
+          forbidden = [ "test:bar;test rule;high;medium;warn;.*" ];
         };
 
         disabled = {
@@ -120,11 +121,11 @@ in
             };
           };
           expected = [
-            (exact "test:foo;log;info;high;test rule;test description;test;foo;<not provided>;<not provided>;<not provided>;cve=CVE-2024-0001,cwe=CWE-1;https://example.com/rule,https://example.com/match")
+            (exact "test:foo;test rule;info;high;log;test description;test;foo;<not provided>;<not provided>;<not provided>;cve=CVE-2024-0001,cwe=CWE-1;https://example.com/rule,https://example.com/match")
           ];
         };
 
-        complex-name = {
+        complex-values = {
           module = mk {
             security.nixsecauditor.rules.test = {
               name = lib.mkForce "test \"rule\" \\ ünïcode";
@@ -138,7 +139,7 @@ in
             };
           };
           expected = [
-            (exact "test:foo;log;info;high;test \"rule\" \\ ünïcode;description \"\" \\ \nnew line;test;foo;<not provided>;<not provided>;foo \"bar\" \\ baz \nbar;;")
+            (exact "test:foo;test \"rule\" \\ ünïcode;info;high;log;description \"\" \\ \nnew line;test;foo;<not provided>;<not provided>;foo \"bar\" \\ baz \nbar;;")
           ];
         };
       };
